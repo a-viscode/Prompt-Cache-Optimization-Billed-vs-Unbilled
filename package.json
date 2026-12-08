@@ -1,0 +1,28 @@
+{
+  "name": "prompt-cache-ordering",
+  "version": "1.1.0",
+  "private": false,
+  "description": "Order an agent's request so the stable prefix stays cacheable, with a cost model, collapse and bloat guards, a prefix-change tracker, a stable serializer, and a reconciliation script that measures billed cost against a no-cache counterfactual.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "prompt-caching",
+    "llm",
+    "agents",
+    "cost-optimization",
+    "token-efficiency"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "reconcile": "node examples/reconcile.mjs examples/sample-billing.csv"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "src",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ]
+}
