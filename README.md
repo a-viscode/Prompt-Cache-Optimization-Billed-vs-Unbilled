@@ -33,6 +33,92 @@ Same tokens with no cache (every hit charged at the miss rate):
 Note the asymmetry that makes this work: **12.8 million cached tokens cost less
 than half a million uncached ones.**
 
+## The window: four of seven days carry data (2026-12-04 to 2026-12-10)
+
+One hour is a snapshot and the table above is the USD wallet only, shown for illustration; the multi-currency window lives in `examples/week-billing.csv`. A week shows whether the ordering survives real work.
+This export covers seven calendar days in UTC+7, and four of them carry usage.
+The first day with rows is 2026-12-07; 2026-12-04 to 2026-12-06 have none, and
+they are shown as absent rather than filled in. Every figure below is aggregated
+from the export's own rows — token counts from its amount table, money from its
+cost table, and the per-token prices it quotes. Nothing is interpolated, and the
+two currencies are never added together.
+
+| Day | Requests | Prompt tokens | Cache hits | Cache misses | Output tokens | Hit ratio | Billed |
+|---|---|---|---|---|---|---|---|
+| 2026-12-04 | — | — | — | — | — | — | absent |
+| 2026-12-05 | — | — | — | — | — | — | absent |
+| 2026-12-06 | — | — | — | — | — | — | absent |
+| 2026-12-07 | 1,078 | 284,108,435 | 280,590,208 | 3,518,227 | 962,424 | 98.8% | $1.9470 |
+| 2026-12-08 | 2,252 | 415,570,224 | 405,391,488 | 10,178,736 | 2,049,060 | 97.6% | ¥36.2493 + $0.0188 |
+| 2026-12-09 | 366 | 72,346,730 | 71,490,176 | 856,554 | 321,604 | 98.8% | ¥3.5728 |
+| 2026-12-10* | 821 | 174,884,144 | 172,775,936 | 2,108,208 | 1,271,292 | 98.8% | ¥13.3630 |
+| **Total** | **4,517** | **946,909,533** | **930,247,808** | **16,661,725** | **4,604,380** | **98.2%** | **¥53.1851 + $1.9657** |
+
+\* 2026-12-10 is the export's last day: its row is labelled to 2026-12-11T00:00
+but the file was generated during 2026-12-10, so it is a partial day and will
+grow. Money is rounded to four decimals for reading; `examples/week-billing.csv`
+carries full precision.
+
+Across the window **98.2% of prompt tokens were cache hits**. Priced the way
+`examples/reconcile.mjs` prices them — each tier at its own rates, then summed per
+wallet — the discount holds:
+
+| Wallet | Billed | No-cache | Saved | Multiplier |
+|---|---|---|---|---|
+| CNY | ¥53.1851 | ¥908.7766 | 94.1% | **17.1×** |
+| USD | $1.9657 | $43.7531 | 95.5% | **22.3×** |
+
+The ratio is a little better than the single hour above; whether that is warm-step
+density or something else, the export cannot say. What it does show is that the
+ratio did not decay across 4,517 requests — the weakest day is still 97.6%.
+
+## What changed since 1.1.0
+
+Version 1.1.0 was written from a mid-window export; this one closes the window.
+Three claims survive, one is unchanged, and one published line is withdrawn.
+
+| v1.1.0 (2026-12-09) | This export (2026-12-10) | Verdict |
+|---|---|---|
+| "three days carry data" | four days carry data (Dec 7–10); Dec 4–6 have no rows | superseded |
+| "98.0% of prompt tokens were cache hits" | 98.2% — 930,247,808 of 946,909,533 | holds, slightly better |
+| "16.5× on the yuan wallet" | 17.1× — ¥53.1851 billed against ¥908.7766 | holds, better |
+| "22.3× on the dollar one" | 22.3× — $1.9657 against $43.7531, the same two days | unchanged |
+| Dec 9: 25.7M hit, 0.68M miss, ¥1.8764 | Dec 9: 71.5M hit, 0.86M miss, ¥3.5728 | withdrawn — restated |
+
+**What the data supports.** Cache reuse at the top of the request is real and
+stable: 97.6–98.8% hit ratio on every day with rows, 98.2% across the window, and
+the savings band (93–95% of the no-cache counterfactual) is unchanged from 1.1.0.
+The counterfactual is reproducible from the export's own prices, which is the
+point of shipping the arithmetic.
+
+**What the data does not support.** Billing rows cannot attribute the ratio to the
+ordering invariant; there is no control run without it. `stableStringify`, the
+prefix tracker and the two ceilings are invisible in this data — they may be
+working, but nothing here proves it. The 16–22× figure is a counterfactual, not
+an invoice line; it should be read as arithmetic, not measurement.
+
+**The withdrawn line.** 1.1.0 printed 2026-12-09 as 25.7M hit tokens and ¥1.8764.
+The closed day is 71.5M hit tokens and ¥3.5728. Both exports use the same day
+boundary and the same prices, so this is the same day restated, not a saving that
+has since been lost. Which number is right? The later export. Why the earlier one
+was short is not verifiable from the files — treat the 1.1.0 Dec 9 row as
+withdrawn.
+
+**No regression in the ratio; a higher total that is coverage.** The window bills
+¥53.1851 against 1.1.0's ¥38.1257 — ¥15.06 more. That is not a cost increase per
+token: Dec 9 closed at 1.9× its earlier partial cost (2.8× the hit tokens) and
+Dec 10 added ¥13.36 of new work. The ratio on those same days is no worse than
+before. The one number that moved the wrong way is the Dec 8 miss line: 10,178,736
+miss tokens, 61% of every miss in the window, at 97.6% — the weakest day, and it
+was already the weakest day in 1.1.0. It recovers to 98.8% the next day, which is
+what a cold start or a compaction looks like rather than a persistent break.
+
+One export-shape detail matters if you reproduce this: a single-day download is
+**hourly**, a multi-day download is **daily**, and one day can mix two wallets and
+two price tiers (off-peak and peak). `examples/week-billing.csv` is this window's
+export shaped to one row per tier — the smallest unit this script can price
+correctly. A reconciler that assumes one price per row will misprice a mixed day.
+
 ---
 
 ## The invariant
@@ -187,6 +273,12 @@ That second rule is not hypothetical: a dashboard in this project reported a
 confident total that was two currencies added together and labelled as one. It
 looked plausible, which is why it survived.
 
+A third rule comes from the same place: **price each tier with its own prices.**
+An export can hold several price tiers for one day (peak, off-peak, a second
+wallet). Summing the tokens and applying one rate re-prices part of the day at a
+rate it was never billed at; keep each tier's tokens next to the prices that were
+actually charged, then sum the money.
+
 ## What this does *not* fix
 
 Be suspicious of anyone claiming cache tuning is a universal 16×; this figure is
@@ -214,6 +306,7 @@ src/prompt-cache.js        ordering, cost model, collapse + bloat guard,
 test/prompt-cache.test.js  node:test, no dependencies
 examples/reconcile.mjs     billed vs no-cache counterfactual from a CSV
 examples/sample-billing.csv synthetic input for the example
+examples/week-billing.csv  a seven-day window of measured exports, one row per tier
 ```
 
 Exports: `orderSegments`, `estimateCost`, `createCacheGuard`,
@@ -231,6 +324,12 @@ Run the reconciliation against the sample:
 node examples/reconcile.mjs examples/sample-billing.csv
 ```
 
+…and against the measured week (four of the seven days carry data):
+
+```sh
+node examples/reconcile.mjs examples/week-billing.csv
+```
+
 ## Scope
 
 This is a technique, not a framework. It makes no provider calls and holds no
@@ -241,3 +340,13 @@ following when you are not.
 ## License
 
 MIT. See `LICENSE`.
+
+## Author
+
+Built and documented by [A_Viscode](https://github.com/a-viscode). Designer turned system
+architect: the point of this repository is that a design decision (ordering) has a measurable
+price, and here is the arithmetic.
+
+Issues, corrections and counter-examples are welcome. The numbers in this README are
+measurements, not claims: if you reproduce them and get something different, that is more
+interesting than agreement.
